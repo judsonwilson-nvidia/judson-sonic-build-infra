@@ -144,6 +144,31 @@ apt.install(
         "libkadm5clnt-mit12",
         "libkadm5srv-mit12",
         "libkdb5-10t64",
+        # for docker-lldp.
+        #
+        # lldpd itself is still Make-built (consumed via deb_payload), and a deb payload
+        # is only `data.tar` -- nothing resolves its `Depends`. In the Make image apt did
+        # that implicitly; here every runtime dependency must be named.
+        #
+        # NOTE libsnmp is NOT source-built on trixie: rules/snmpd.mk gates that to
+        # bookworm, so LIBSNMP/LIBSNMP_DEV expand to empty and the runtime library comes
+        # from stock Debian. trixie also renamed it to libsnmp40t64 (the 64-bit time_t
+        # transition).
+        #
+        # libsnmp-base carries the MIBs -- non-ELF data that `ldd` can never report as
+        # missing, so it has to be reasoned about rather than tested for.
+        "libbsd0",
+        "libcap2",
+        "libevent-2.1-7t64",
+        "libpci3",
+        "libreadline8t64",
+        "libsensors-config",
+        "libsensors5",
+        "libsnmp-base",
+        "libsnmp40t64",
+        "libxml2",
+        # Hard Depends of libpci3; a data file, so nothing in `ldd` reveals its absence.
+        "pci.ids",
     ],
     suites = [
         "trixie",
