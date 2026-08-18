@@ -34,3 +34,33 @@ platform(
     ],
     visibility = ["//visibility:public"],
 )
+
+# The trixie platform for "whatever CPU this build is running on".
+#
+# The gcc toolchains registered by this repo are HOST toolchains (exec == target);
+# there is no cross-compilation. So pinning the target platform to a fixed CPU
+# breaks any build whose host is a different CPU: a native arm64 build (e.g. the
+# SONiC-BMC/ASPEED image) resolving against :x86_64_trixie fails with
+#   Unable to find a CC toolchain using toolchain resolution.
+#     Target:        //platforms:x86_64_trixie
+#     Exec platform: @bazel_tools//tools:host_platform
+#
+# `@platforms//host` is auto-detected from the host's uname, and platform(parents)
+# merges additively PER constraint_setting -- so adding :trixie (a setting the host
+# platform does not set) leaves CPU and OS passing through untouched. That keeps the
+# property the explicit platforms were created for (narrowing to the hermetic sysroot
+# toolchain, rather than falling through to non-hermetic @local_config_cc) while
+# dropping the CPU hardcode.
+#
+# Verified on aarch64: building @sonic_swss_common//:libswsscommon with this platform
+# produced 991 action cache hits against an earlier --config=aarch64 build, i.e. every
+# action key matched, proving identical toolchain resolution.
+#
+# :x86_64_trixie and :aarch64_trixie are kept as the explicit entry points for a
+# future cross-compilation setup (release arch != host arch).
+platform(
+    name = "host_trixie",
+    parents = ["@platforms//host"],
+    constraint_values = [":trixie"],
+    visibility = ["//visibility:public"],
+)
