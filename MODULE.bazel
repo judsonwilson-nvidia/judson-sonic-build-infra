@@ -169,6 +169,41 @@ apt.install(
         "libxml2",
         # Hard Depends of libpci3; a data file, so nothing in `ldd` reveals its absence.
         "pci.ids",
+
+        # for docker-sonic-redfish.
+        #
+        # Same rule as docker-lldp above: bmcweb and sonic-dbus-bridge are Make-built and
+        # enter as deb payloads, so nothing resolves their Depends and every runtime
+        # package has to be named.
+        #
+        # This list is not the Dockerfile's `apt-get install` line -- it is the measured
+        # difference between the Make-built docker-sonic-redfish image's dpkg database and
+        # docker-config-engine-trixie's (224 packages vs 213). Two things only measurement
+        # gives you:
+        #
+        #   * libapparmor1 appears nowhere in the Dockerfile. It arrives transitively via
+        #     dbus-daemon. This is the same class of omission as pci.ids above.
+        #   * `dbus` on trixie is close to a metapackage; the closure apt actually installs
+        #     is the five packages below.
+        #
+        # Absent on purpose, because docker-config-engine-trixie already ships them and a
+        # second copy in this layer would fork the version inside one image:
+        # libhiredis1.1.0, libsystemd0, libexpat1, libpam0g, libnghttp2-14, libzstd1,
+        # zlib1g -- and libssl3t64, which matters most: the base installs SONiC's FIPS
+        # build (rules/sonic-fips.mk), and bmcweb links libssl.so.3 directly, so layering
+        # Debian's would silently replace a FIPS library with a non-FIPS one.
+        #
+        # sonic-dbus-bridge declares `libboost-system1.83.0 | libboost-system1.88.0`; the
+        # measured image resolved the first alternative, so that is what is pinned here.
+        "dbus",
+        "dbus-bin",
+        "dbus-daemon",
+        "dbus-session-bus-common",
+        "dbus-system-bus-common",
+        "libapparmor1",
+        "libboost-system1.83.0",
+        "libjsoncpp26",
+        "libtinyxml2-11",
     ],
     suites = [
         "trixie",
