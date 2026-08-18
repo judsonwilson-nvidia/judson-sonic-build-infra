@@ -60,11 +60,35 @@ _MERGED_USR_DIRS = [
 # (rules_distroless' own mergedusr transform in apt/private/deb_postfix.bzl omits S and so
 # carries that latent bug; this is deliberately stricter.)
 #
-# The bare legacy directory entry (e.g. `./lib/`) is remapped too, onto `./usr/lib/`. That
-# is intentional: leaving it would recreate the very symlink-clobbering entry this exists to
-# prevent. It can duplicate a directory entry the payload already has, which is harmless --
-# both carry the deb's own root:root 0755 and the later one simply wins.
-_REMAP_FLAGS = " ".join([
+# The BARE legacy directory entry (`./lib/` with nothing after it) is DROPPED rather than
+# remapped, by substituting it to the empty string -- libarchive skips an entry whose
+# substituted name is empty.
+#
+# It used to be remapped along with everything else, with a comment claiming the resulting
+# duplicate `./usr/lib/` entry was harmless because "the later one simply wins". That claim
+# was wrong, and cost a whole-image build: a deb that ships BOTH `./lib/` and `./usr/lib/`
+# -- lldpd does -- then produces a layer containing `./usr/lib` twice, and while the host's
+# `docker load` accepts it, the docker inside the target rootfs rejects the image outright
+# with "duplicates of file paths not supported". That aborts
+# `make target/sonic-aspeed-arm64.bin` at the point it loads the container.
+#
+# Dropping only the bare legacy entry is deliberately surgical:
+#   * the legacy directory must not survive under its own name, or it recreates the
+#     symlink-clobbering entry this whole transform exists to prevent;
+#   * its CONTENTS still remap into ./usr/, because the delete pattern is anchored with `$`
+#     and so cannot match `./lib/systemd/...`;
+#   * the deb's own `./usr/lib/` entry is left alone, so a deb with no legacy directories --
+#     bmcweb and sonic-dbus-bridge, verified byte-identical before and after -- is completely
+#     unaffected.
+#
+# Order matters: the delete rules come first, and bsdtar applies -s rules in order with the
+# first match winning, so the bare entry is deleted instead of being remapped.
+_DELETE_LEGACY_DIR_FLAGS = " ".join([
+    r"-s ',^\./{d}/$$,,'".format(d = d)
+    for d in _MERGED_USR_DIRS
+])
+
+_REMAP_FLAGS = _DELETE_LEGACY_DIR_FLAGS + " " + " ".join([
     r"-s ',^\./{d}/,./usr/{d}/,S'".format(d = d)
     for d in _MERGED_USR_DIRS
 ])
