@@ -20,7 +20,7 @@ export_py_info = rule(
     },
 )
 
-def site_packages(name, srcs, mutate = None, **kwargs):
+def site_packages(name, srcs, mutate = None, strip_prefix = None, **kwargs):
     """Conveninece macro to create a tar with a bunch of python dependencies.
 
     srcs must export the required files with `PyInfo`.
@@ -29,6 +29,21 @@ def site_packages(name, srcs, mutate = None, **kwargs):
         name: Target name (also used as the name of the tar).
         srcs: List of targets that export `PyInfo` (e.g. `py_library` targets).
         mutate: Not allowed. If you want to use `mutate`, chances are you're better off using `export_py_info` and `tar` directly.
+        strip_prefix: Path prefix to strip before the `dist-packages` prefix is applied.
+
+            tar.bzl derives mtree paths with `to_repository_relative_path`, i.e. relative
+            to the root of the repository owning the file -- NOT relative to the package
+            that declares the `py_library`. So a project whose importable packages live
+            under a subdirectory (e.g. sonic-dbsyncd, whose `setup.py` sets
+            `package_dir={'lldp_syncd': 'src/lldp_syncd'}`) would otherwise land at
+            `/usr/lib/python3/dist-packages/src/lldp_syncd/...`, which is importable as
+            nothing. Pass `strip_prefix = "src"` for those.
+
+            Boundary semantics come from tar.bzl's default.awk, which tests
+            `index($1, strip_prefix) == 1` -- a STRING prefix, not a path component. So
+            `strip_prefix = "src"` strips `src/foo.py`, drops a path that shares no prefix
+            at all, and passes `srcother/foo.py` through UNSTRIPPED. Prefer a value that
+            cannot collide with a sibling directory name.
         **kwargs: Additional keyword arguments forwarded to the underlying `tar` rule.
     """
     if mutate != None:
@@ -71,11 +86,19 @@ def site_packages(name, srcs, mutate = None, **kwargs):
 }
 """.split("\n"),
     )
+    # strip_prefix is consumed by tar.bzl's default.awk, which the awk script above
+    # pulls in via `@include "default"`; default's rules run first, so the prefix is
+    # already gone by the time the dist-packages prefix is prepended.
+    mutate_kwargs = {}
+    if strip_prefix:
+        mutate_kwargs["strip_prefix"] = strip_prefix
+
     tar(
         name = name,
         srcs = [":" + name + "_info"],
         mutate = _mutate(
             awk_script = script_name,
+            **mutate_kwargs
         ),
         **kwargs
     )
