@@ -86,6 +86,7 @@ def site_packages(name, srcs, mutate = None, strip_prefix = None, **kwargs):
 }
 """.split("\n"),
     )
+
     # strip_prefix is consumed by tar.bzl's default.awk, which the awk script above
     # pulls in via `@include "default"`; default's rules run first, so the prefix is
     # already gone by the time the dist-packages prefix is prepended.
