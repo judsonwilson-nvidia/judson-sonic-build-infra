@@ -60,7 +60,7 @@ platform(
 # future cross-compilation setup (release arch != host arch).
 platform(
     name = "host_trixie",
-    parents = ["@platforms//host"],
     constraint_values = [":trixie"],
+    parents = ["@platforms//host"],
     visibility = ["//visibility:public"],
 )

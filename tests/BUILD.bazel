@@ -463,10 +463,16 @@ assert_deb_members(
     expected = ":hello_deb_members.expected.txt",
 )
 
+# sonic_deb derives Architecture: from the target platform, so one golden can only ever match
+# one architecture. The amd64 file is left byte-identical to keep the diff against upstream to
+# this select().
 assert_deb_control(
     name = "hello_deb_control_assert",
     deb = ":hello_deb",
-    expected = ":hello_deb_control.expected.txt",
+    expected = select({
+        "@platforms//cpu:aarch64": ":hello_deb_control_arm64.expected.txt",
+        "//conditions:default": ":hello_deb_control.expected.txt",
+    }),
 )
 
 assert_deb_md5sums(
