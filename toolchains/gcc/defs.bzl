@@ -21,6 +21,7 @@ _PLATFORM_INDEPENDENT_ARGS = [
     "//toolchains/gcc/args:nostdlib",
     "//toolchains/gcc/args:nostdinc",
     "//toolchains/gcc/args:nostdinc++",
+    "//toolchains/gcc/args:as_needed",
     "//toolchains/gcc/args:add_build_ids",
     "//toolchains/args:no_absolute_paths_for_builtins",
     "//toolchains/args:warnings",

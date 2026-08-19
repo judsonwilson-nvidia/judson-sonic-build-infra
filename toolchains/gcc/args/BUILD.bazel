@@ -38,6 +38,38 @@ cc_args(
     visibility = ["//visibility:public"],
 )
 
+# GNU ld records an explicitly named .so in DT_NEEDED whether or not any symbol from it is
+# used. Bazel link lines are built from Debian -dev package targets, whose rules_distroless
+# cc_library umbrella contributes the whole resolved apt closure -- 557 distinct .so for
+# sonic-sysmgr's rebootbackend. Without --as-needed the binary therefore declared 37 direct
+# dependencies, 10 of which no runtime package in its image provides, and ld.so refused to
+# start it. Make links a hand-written four-item list and lands on 8.
+#
+# This must be a toolchain cc_args, not a linkopt: --as-needed only affects libraries that
+# come AFTER it, and Bazel places user link flags (linkopts, --linkopt) after the library
+# inputs. Measured: --linkopt=-Wl,--as-needed left DT_NEEDED at 37; this leaves it at 6.
+#
+# EXECUTABLE link actions only, deliberately. `link_actions` would also cover
+# cpp_link_dynamic_library, and consumers build linkshared targets with
+# -Wl,--allow-shlib-undefined (sonic-swss-common) plus cc_shared_library (libnl3), where a
+# dropped provider is not a link error and surfaces only when the object is loaded.
+# Measured: with this scope, libswsscommon_consolidated.so and pyext:_swsscommon see no
+# --as-needed at all, while executables do.
+#
+# Residual risk, measured and NOT loud: an executable that needs a library only for a
+# constructor side effect still links with rc=0, silently loses the behaviour, and gets no
+# warning. Every executable this toolchain links must be exercised, not merely built.
+cc_args(
+    name = "as_needed",
+    actions = [
+        "@rules_cc//cc/toolchains/actions:link_executable_actions",
+    ],
+    args = [
+        "-Wl,--as-needed",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 cc_args(
     name = "add_build_ids",
     actions = [
