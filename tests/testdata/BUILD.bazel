@@ -3,4 +3,6 @@ exports_files([
     "file.txt",
     "hello.c",
     "greet.c",
+    "ctor.c",
+    "ctor_main.c",
 ])

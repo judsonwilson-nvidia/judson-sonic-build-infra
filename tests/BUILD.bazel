@@ -2,12 +2,15 @@ load("@bazel_lib//lib:diff_test.bzl", "diff_test")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
 load("@rules_distroless//distroless:defs.bzl", "flatten")
 load("@tar.bzl", "mutate", "tar")
+load("//binary:assert_as_needed.bzl", "assert_as_needed_test")
 load("//binary:assert_debug_symbols.bzl", "provides_debug_symbols_test")
 load("//binary:assert_stripped.bzl", "assert_stripped")
+load("//binary:dynamic_deps.bzl", "assert_dynamic_deps")
 load("//binary:keep_debug_info.bzl", "keep_debug_info")
 load("//binary:strip_binary.bzl", "strip_binary")
 load("//deb:assert_deb.bzl", "assert_deb_control", "assert_deb_md5sums", "assert_deb_members")
@@ -192,6 +195,108 @@ strip_binary(
 assert_stripped(
     name = "greet_shared_strip_test",
     strip_target = ":greet_shared_strip",
+)
+
+#####################################
+#   --as-needed toolchain fixture   #
+#####################################
+
+# //toolchains/gcc/args:as_needed drops libraries no symbol references from every executable
+# link. That is right for the 557-entry apt closures Bazel's -dev package targets drag onto a
+# link line, and wrong for a library whose only contribution is a constructor -- which it
+# removes at rc=0, with no diagnostic. These two targets are the same source and the same
+# dependency, differing only in whether the feature is on, so they pin both halves.
+
+cc_binary(
+    name = "libctor.so",
+    srcs = ["//tests/testdata:ctor.c"],
+    # linkshared does not imply PIC compilation here, and referencing stdout from a shared
+    # object without it is a hard link error.
+    copts = ["-fPIC"],
+    # Without an explicit soname the linker records the .so's build path in DT_NEEDED, which
+    # makes the assertions below depend on Bazel's output layout.
+    linkopts = ["-Wl,-soname,libctor.so"],
+    linkshared = True,
+)
+
+# A cc_import of a prebuilt .so is how the apt closure reaches a link line too
+# (rules_distroless emits one cc_import per .so), so the fixture matches the real shape.
+cc_import(
+    name = "ctor_import",
+    shared_library = ":libctor.so",
+)
+
+cc_binary(
+    name = "ctor_dropped",
+    srcs = ["//tests/testdata:ctor_main.c"],
+    deps = [":ctor_import"],
+)
+
+assert_as_needed_test(
+    name = "ctor_dropped_test",
+    timeout = "short",
+    binary = ":ctor_dropped",
+    expect_stdout = ["MAIN"],
+    forbid_needed = ["libctor.so"],
+)
+
+cc_binary(
+    name = "ctor_kept",
+    srcs = ["//tests/testdata:ctor_main.c"],
+    features = ["-sonic_as_needed"],
+    deps = [":ctor_import"],
+)
+
+assert_as_needed_test(
+    name = "ctor_kept_test",
+    timeout = "short",
+    binary = ":ctor_kept",
+    expect_needed = ["libctor.so"],
+    expect_stdout = [
+        "CTOR",
+        "MAIN",
+    ],
+)
+
+# A sanitizer runtime is the one real dependency in this tree that looks like the fixture
+# above: it does its work through constructor-time registration and interposition. It is kept
+# anyway, because instrumented code makes ordinary symbol references into it -- measured on
+# both architectures for @sonic_sysmgr//rebootbackend under
+# --@sonic_build_infra//config:asan=True, where -lasan sits inside the --as-needed region and
+# libasan.so.8 still lands in DT_NEEDED, ahead of libc. This pins that so a toolchain bump
+# cannot quietly turn ASAN into a no-op.
+cc_binary(
+    name = "asan_hello",
+    srcs = ["//tests/testdata:ctor_main.c"],
+    copts = ["-fsanitize=address"],
+    linkopts = ["-lasan"],
+)
+
+assert_as_needed_test(
+    name = "asan_hello_test",
+    timeout = "short",
+    binary = ":asan_hello",
+    # Tied to the pinned GCC 12.5.0; a gcc bump that changes the runtime soname should fail
+    # here rather than silently link a different one.
+    expect_needed = ["libasan.so.8"],
+    expect_stdout = ["MAIN"],
+)
+
+# The golden of what each link kept and dropped. This is the check that can see a NEW
+# dependency being dropped on arrival, which neither the fixtures above nor a DT_NEEDED
+# golden can: they only cover libraries whose intended fate is already known.
+assert_dynamic_deps(
+    name = "ctor_dropped_deps_test",
+    timeout = "short",
+    binary = ":ctor_dropped",
+    expected = ":ctor_dropped_deps.expected.txt",
+)
+
+assert_dynamic_deps(
+    name = "ctor_kept_deps_test",
+    timeout = "short",
+    binary = ":ctor_kept",
+    expected = ":ctor_kept_deps.expected.txt",
 )
 
 #############################

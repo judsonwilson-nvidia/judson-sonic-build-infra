@@ -21,13 +21,15 @@ _PLATFORM_INDEPENDENT_ARGS = [
     "//toolchains/gcc/args:nostdlib",
     "//toolchains/gcc/args:nostdinc",
     "//toolchains/gcc/args:nostdinc++",
-    "//toolchains/gcc/args:as_needed",
     "//toolchains/gcc/args:add_build_ids",
     "//toolchains/args:no_absolute_paths_for_builtins",
     "//toolchains/args:warnings",
 ]
 
+# Both known_features and enabled_features, so each is on by default and a target can turn
+# it off with features = ["-<feature_name>"].
 _FEATURES = [
+    "//toolchains/gcc:as_needed",
     "//toolchains/gcc:external_include_paths",
     "@rules_cc//cc/toolchains/args:experimental_replace_legacy_action_config_features",
 ]

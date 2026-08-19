@@ -58,7 +58,11 @@ cc_args(
 #
 # Residual risk, measured and NOT loud: an executable that needs a library only for a
 # constructor side effect still links with rc=0, silently loses the behaviour, and gets no
-# warning. Every executable this toolchain links must be exercised, not merely built.
+# warning. Two things answer that, because nothing in the link diagnoses it:
+#   * //toolchains/gcc:as_needed carries this arg as a default-on feature, so a target that
+#     needs the old behaviour sets features = ["-sonic_as_needed"];
+#   * //tests:ctor_dropped_test and //tests:ctor_kept_test are the executable fixture for
+#     both halves, and //tests:dropped_sonames_test pins what is dropped today.
 cc_args(
     name = "as_needed",
     actions = [

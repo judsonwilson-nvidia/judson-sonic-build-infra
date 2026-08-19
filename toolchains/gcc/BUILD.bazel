@@ -26,6 +26,27 @@ cc_feature(
     visibility = ["//visibility:public"],
 )
 
+# Enabled by default -- see //toolchains/gcc/args:as_needed for why every executable link
+# needs it. A target that depends on a library it makes no symbol reference to (a
+# constructor-only registration, a dlsym-only provider, a weak reference) opts out for its
+# own link:
+#
+#     cc_binary(name = "...", features = ["-sonic_as_needed"], ...)
+#
+# The exception has to work by suppressing the flag, not by countering it with
+# -Wl,--no-as-needed, because per-target linkopts are placed after the library inputs and so
+# arrive too late to affect them. That is the same positional fact that stops --as-needed
+# itself from being expressible as a linkopt.
+#
+# Opting out restores the whole over-linked closure for that target, not just the library
+# that needed keeping, so //tests:dropped_sonames_test is what keeps the trade visible.
+cc_feature(
+    name = "as_needed",
+    args = ["//toolchains/gcc/args:as_needed"],
+    feature_name = "sonic_as_needed",
+    visibility = ["//visibility:public"],
+)
+
 sonic_host_toolchain(
     name = "host_x86_64_gcc_toolchain",
     cpu = "x86_64",

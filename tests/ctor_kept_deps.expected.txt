@@ -1,0 +1,20 @@
+# The dynamic libraries this executable's link was offered, by what DT_NEEDED did
+# with them. Regenerate by building the sibling _actual target and copying it here.
+#
+# KEPT: a symbol was referenced, or --as-needed was not in effect for this link.
+# DROPPED: nothing referenced a symbol. A library that needs to be here only for a
+# constructor, a dlsym lookup or a weak reference is BROKEN by appearing under DROPPED,
+# silently and at rc=0 -- which is the whole reason this file is reviewed.
+#
+# Most of DROPPED is not a judgement call. rules_distroless' umbrella cc_library for a
+# -dev deb contributes every .so in the deb's resolved apt closure, so glibc's gconv
+# modules and gnutls' padlock.so arrive as link inputs; those are dlopened by path at
+# runtime and were never meant to be linked. What a reviewer looks for is a REAL
+# dependency moving from KEPT to DROPPED.
+[KEPT]
+libc.so.6
+libctor.so
+libgcc_s.so.1
+libm.so.6
+libstdc++.so.6
+[DROPPED]

@@ -3,4 +3,6 @@
 exports_files([
     "test_stripped_binary.sh",
     "strip_binary.sh",
+    "test_as_needed.sh",
+    "dynamic_deps.sh",
 ])
