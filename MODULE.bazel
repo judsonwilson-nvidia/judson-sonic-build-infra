@@ -125,6 +125,25 @@ apt.install(
         # for sonic-sysmgr
         "libdbus-c++-bin",
         "libdbus-c++-dev",
+
+        # for docker-database
+        # (redis-tools is already installed on docker-config-engine-trixie's
+        # base image, so it isn't needed again here)
+        "redis-server",
+        "python3-click",
+        "python3-protobuf",
+        # @sonic_swss_common//:sonic-db-cli_pkg ships only the sonic-db-cli
+        # binary itself, none of its runtime shared library dependencies -
+        # these are transitive deps of libxml2/libyang (pulled in via
+        # libhiredis_ssl/libyang) that docker-config-engine-trixie's base
+        # doesn't already provide. Confirmed via `ldd` on the built binary.
+        "libpcre2-16-0",
+        "libpcre2-32-0",
+        "libpcre2-posix3",
+        "libgssrpc4t64",
+        "libkadm5clnt-mit12",
+        "libkadm5srv-mit12",
+        "libkdb5-10t64",
     ],
     suites = [
         "trixie",
